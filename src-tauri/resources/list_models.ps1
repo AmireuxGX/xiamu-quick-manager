@@ -46,7 +46,10 @@ try {
 
   $models = @()
   foreach ($m in @($data.data)) {
-    if ($m -and $m.id) { $models += [string]$m.id }
+    if ($m -and $m.id) {
+      $label = if ($m.name) { [string]$m.name } else { [string]$m.id }
+      $models += [pscustomobject]@{ id = [string]$m.id; name = $label }
+    }
   }
 
   Write-Result @{ ok = $true; models = @($models) }

@@ -1685,7 +1685,7 @@ fn pick_file(state: State<AppState>, initial: Option<String>) -> Result<String, 
 }
 
 #[tauri::command]
-async fn list_models_cmd(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+async fn list_models_cmd(app: tauri::AppHandle) -> Result<Vec<util::ModelInfo>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let (base, key) = {

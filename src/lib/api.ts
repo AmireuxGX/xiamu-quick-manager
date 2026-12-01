@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AiRunResult,
+  ModelInfo,
   AppItem,
   ProjectItem,
   ReadmeResult,
@@ -63,7 +64,7 @@ export const api = {
   setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart_cmd", { enabled }),
   pickFolder: (initial?: string) => invoke<string>("pick_folder", { initial: initial ?? "" }),
   pickFile: (initial?: string) => invoke<string>("pick_file", { initial: initial ?? "" }),
-  listModels: () => invoke<string[]>("list_models_cmd"),
+  listModels: () => invoke<ModelInfo[]>("list_models_cmd"),
   resetUsage: () => invoke<void>("reset_usage"),
   addCategory: (kind: "app" | "project", name: string) =>
     invoke<void>("add_category", { kind, name }),

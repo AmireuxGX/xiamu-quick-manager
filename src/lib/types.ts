@@ -38,6 +38,11 @@ export interface ProjectItem {
   seenAt: number;
 }
 
+export interface ModelInfo {
+  id: string;
+  name: string;
+}
+
 export interface Usage {
   totalTokens: number;
   calls: number;

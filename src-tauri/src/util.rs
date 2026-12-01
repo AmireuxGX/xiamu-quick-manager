@@ -407,7 +407,19 @@ pub fn pick_path(data_dir: &Path, mode: &str, initial: &str) -> Result<String, S
 }
 
 /// 拉取可用模型列表
-pub fn list_models(data_dir: &Path, base_url: &str, api_key: &str) -> Result<Vec<String>, String> {
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelInfo {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+}
+
+pub fn list_models(
+    data_dir: &Path,
+    base_url: &str,
+    api_key: &str,
+) -> Result<Vec<ModelInfo>, String> {
     if api_key.trim().is_empty() {
         return Err("先填写 API Key".to_string());
     }
@@ -441,13 +453,13 @@ pub fn list_models(data_dir: &Path, base_url: &str, api_key: &str) -> Result<Vec
             .unwrap_or("拉取失败")
             .to_string());
     }
-    let models = v
+    let models: Vec<ModelInfo> = v
         .get("models")
         .and_then(|x| x.as_array())
         .map(|arr| {
             arr.iter()
-                .filter_map(|m| m.as_str().map(|s| s.to_string()))
-                .collect::<Vec<_>>()
+                .filter_map(|m| serde_json::from_value::<ModelInfo>(m.clone()).ok())
+                .collect()
         })
         .unwrap_or_default();
     if models.is_empty() {

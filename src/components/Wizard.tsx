@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Settings, Snapshot } from "../lib/types";
+import type { ModelInfo, Settings, Snapshot } from "../lib/types";
 import { api } from "../lib/api";
 
 interface Props {
@@ -13,7 +13,7 @@ export function Wizard({ snap, onDone }: Props) {
   const [apiKey, setApiKey] = useState(snap.settings.apiKey);
   const [baseUrl, setBaseUrl] = useState(snap.settings.baseUrl);
   const [model, setModel] = useState(snap.settings.model);
-  const [models, setModels] = useState<string[]>([]);
+  const [models, setModels] = useState<ModelInfo[]>([]);
   const [fetching, setFetching] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -115,7 +115,9 @@ export function Wizard({ snap, onDone }: Props) {
               />
               <datalist id="wizard-models">
                 {models.map((m) => (
-                  <option key={m} value={m} />
+                  <option key={m.id} value={m.id}>
+                    {m.name || m.id}
+                  </option>
                 ))}
               </datalist>
               <button
@@ -128,7 +130,7 @@ export function Wizard({ snap, onDone }: Props) {
                     await api.saveSettings({ ...snap.settings, baseUrl, apiKey });
                     const list = await api.listModels();
                     setModels(list);
-                    if (!model.trim()) setModel(list[0]);
+                    if (!model.trim()) setModel(list[0].id);
                   } catch (e) {
                     setError(String(e));
                   } finally {

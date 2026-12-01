@@ -209,7 +209,7 @@
  "兼容 OpenAI 接口": "OpenAI-compatible API",
  "模型": "Model",
  "拉取接口支持的模型，也可直接输入": "Fetch supported models, or enter manually",
- "选择或输入模型名": "Select or enter model name",
+ "选择或输入模型名": "Pick or type a model name",
  "拉取中…": "Fetching…",
  "拉取": "Fetch",
  "连接测试": "Connection test",
@@ -279,5 +279,8 @@
  "个软件": " apps",
  "个项目": " projects",
  "已有": "with",
- "个项目 · 已有 README": "projects · with README"
+ "个项目 · 已有 README": "projects · with README",
+ "从接口拉取，或手动输入": "Fetch from the API, or type a name",
+ "自定义…": "Custom…",
+ "列表": "List"
 }

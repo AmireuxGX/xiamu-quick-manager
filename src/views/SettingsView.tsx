@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { Settings, Snapshot } from "../lib/types";
+import type { ModelInfo, Settings, Snapshot } from "../lib/types";
 import { api } from "../lib/api";
 
 interface Props {
@@ -36,8 +36,9 @@ export function SettingsView({ snap, refresh, toast, onReadme, readmeRunning }: 
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [autoStart, setAutoStart] = useState(snap.autostart);
-  const [models, setModels] = useState<string[]>([]);
+  const [models, setModels] = useState<ModelInfo[]>([]);
   const [fetchingModels, setFetchingModels] = useState(false);
+  const [customModel, setCustomModel] = useState(false);
   const [newAppCat, setNewAppCat] = useState("");
   const [newProjCat, setNewProjCat] = useState("");
 
@@ -130,21 +131,44 @@ export function SettingsView({ snap, refresh, toast, onReadme, readmeRunning }: 
               spellCheck={false}
             />
           </Row>
-          <Row label="模型" desc="拉取接口支持的模型，也可直接输入">
+          <Row label="模型" desc="从接口拉取，或手动输入">
             <div className="row-inline">
-              <input
-                className="field field-sm"
-                list="model-options"
-                value={form.model}
-                placeholder="选择或输入模型名"
-                onChange={(e) => patch({ model: e.target.value })}
-                spellCheck={false}
-              />
-              <datalist id="model-options">
-                {models.map((m) => (
-                  <option key={m} value={m} />
-                ))}
-              </datalist>
+              {customModel || models.length === 0 ? (
+                <input
+                  className="field field-sm"
+                  value={form.model}
+                  placeholder="选择或输入模型名"
+                  onChange={(e) => patch({ model: e.target.value })}
+                  spellCheck={false}
+                />
+              ) : (
+                <select
+                  className="field field-sm"
+                  value={form.model}
+                  onChange={(e) => {
+                    if (e.target.value === "__custom__") {
+                      setCustomModel(true);
+                      return;
+                    }
+                    patch({ model: e.target.value });
+                  }}
+                >
+                  {form.model && !models.some((m) => m.id === form.model) && (
+                    <option value={form.model}>{form.model}</option>
+                  )}
+                  {models.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name || m.id}
+                    </option>
+                  ))}
+                  <option value="__custom__">自定义…</option>
+                </select>
+              )}
+              {customModel && models.length > 0 && (
+                <button className="btn btn-sm" onClick={() => setCustomModel(false)}>
+                  列表
+                </button>
+              )}
               <button
                 className="btn btn-sm"
                 disabled={fetchingModels}
@@ -154,10 +178,14 @@ export function SettingsView({ snap, refresh, toast, onReadme, readmeRunning }: 
                     await api.saveSettings(form);
                     const list = await api.listModels();
                     setModels(list);
-                    if (!form.model.trim()) {
-                      const preferred = list.find((m) => m.includes("chat")) ?? list[0];
-                      patch({ model: preferred });
-                      await api.saveSettings({ ...form, model: preferred });
+                    setCustomModel(false);
+                    if (!list.some((m) => m.id === form.model)) {
+                      const preferred =
+                        list.find((m) => m.id.includes("flash")) ??
+                        list.find((m) => m.id.includes("chat")) ??
+                        list[0];
+                      patch({ model: preferred.id });
+                      await api.saveSettings({ ...form, model: preferred.id });
                     }
                     await refresh();
                     toast(`拿到 ${list.length} 个模型`);
@@ -172,6 +200,7 @@ export function SettingsView({ snap, refresh, toast, onReadme, readmeRunning }: 
               </button>
             </div>
           </Row>
+
           <Row label="连接测试" desc="发送一次极短请求">
             <button className="btn" onClick={() => void test()} disabled={testing}>
               {testing ? "测试中…" : "测试连接"}
