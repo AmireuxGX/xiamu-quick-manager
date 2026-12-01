@@ -661,6 +661,7 @@ fn add_project(
 #[tauri::command]
 fn save_settings(app: tauri::AppHandle, state: State<AppState>, settings: Settings) -> Result<(), String> {
     let old_hotkey = { state.db.lock().unwrap().settings.hotkey.clone() };
+    let old_language = { state.db.lock().unwrap().settings.language.clone() };
     {
         let mut db = state.db.lock().unwrap();
         db.settings = settings.clone();
@@ -672,6 +673,9 @@ fn save_settings(app: tauri::AppHandle, state: State<AppState>, settings: Settin
         let _ = gs.unregister(old_hotkey.as_str());
         let ok = gs.register(settings.hotkey.as_str()).is_ok();
         state.hotkey_ok.store(ok, Ordering::Relaxed);
+    }
+    if old_language != settings.language {
+        refresh_tray(&app);
     }
     Ok(())
 }
@@ -1760,14 +1764,55 @@ fn toggle_main(app: &tauri::AppHandle) {
     }
 }
 
-fn setup_tray(app: &mut tauri::App) -> tauri::Result<()> {
+fn tray_labels(lang: &str) -> [&'static str; 3] {
+    if lang == "en-US" {
+        ["Open", "Rescan apps", "Quit"]
+    } else {
+        ["打开工作台", "重新扫描软件", "退出"]
+    }
+}
+
+fn current_language(app: &tauri::AppHandle) -> String {
+    let setting = {
+        app.state::<AppState>()
+            .db
+            .lock()
+            .unwrap()
+            .settings
+            .language
+            .clone()
+    };
+    util::effective_language(&setting)
+}
+
+fn tray_menu(
+    app: &tauri::AppHandle,
+    lang: &str,
+) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{Menu, MenuItem};
+    let [open, scan, quit] = tray_labels(lang);
+    let open_i = MenuItem::with_id(app, "open", open, true, None::<&str>)?;
+    let scan_i = MenuItem::with_id(app, "scan", scan, true, None::<&str>)?;
+    let quit_i = MenuItem::with_id(app, "quit", quit, true, None::<&str>)?;
+    Menu::with_items(app, &[&open_i, &scan_i, &quit_i])
+}
+
+/// 语言切换后重建托盘菜单
+fn refresh_tray(app: &tauri::AppHandle) {
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let lang = current_language(app);
+        if let Ok(menu) = tray_menu(app, &lang) {
+            let _ = tray.set_menu(Some(menu));
+        }
+    }
+}
+
+fn setup_tray(app: &mut tauri::App) -> tauri::Result<()> {
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-    let open_i = MenuItem::with_id(app, "open", "打开工作台", true, None::<&str>)?;
-    let scan_i = MenuItem::with_id(app, "scan", "重新扫描软件", true, None::<&str>)?;
-    let quit_i = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open_i, &scan_i, &quit_i])?;
+    let handle = app.handle();
+    let lang = current_language(handle);
+    let menu = tray_menu(handle, &lang)?;
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .tooltip("夏木快捷管理器")
@@ -1816,7 +1861,6 @@ fn dir_writable(dir: &Path) -> bool {
     }
 }
 
-/// 优先放在 exe 同级的 data 目录（便携）；装到 Program Files 这类只读位置时退回 %APPDATA%
 fn resolve_data_dir() -> PathBuf {
     if let Ok(custom) = std::env::var("XQM_DATA_DIR") {
         if !custom.trim().is_empty() {

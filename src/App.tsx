@@ -15,6 +15,7 @@ import { ProjectsView } from "./views/ProjectsView";
 import { SettingsView } from "./views/SettingsView";
 import { OverviewView } from "./views/OverviewView";
 import { Wizard } from "./components/Wizard";
+import { ContextMenu } from "./components/ContextMenu";
 import { useAutoTranslate } from "./lib/i18n";
 
 type ToastState = { id: number; text: string; kind: "ok" | "err" };
@@ -71,6 +72,9 @@ export default function App() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [showOrganize, setShowOrganize] = useState(false);
   const [showProjOrganize, setShowProjOrganize] = useState(false);
+  const [hitMenu, setHitMenu] = useState<{ x: number; y: number; hit: SearchHit } | null>(
+    null
+  );
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const contentRef = useRef<HTMLElement | null>(null);
@@ -196,6 +200,16 @@ export default function App() {
       }
     })();
   }, [refresh, toast, runOrganize]);
+
+  useEffect(() => {
+    const onCtx = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest("input, textarea")) return;
+      e.preventDefault();
+    };
+    window.addEventListener("contextmenu", onCtx);
+    return () => window.removeEventListener("contextmenu", onCtx);
+  }, []);
 
   useEffect(() => {
     const unsubs: Array<() => void> = [];
@@ -516,6 +530,10 @@ export default function App() {
                   className={`hit ${i === active ? "active" : ""}`}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => void doLaunch(h)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setHitMenu({ x: e.clientX, y: e.clientY, hit: h });
+                  }}
                 >
                   {h.kind === "app" && h.app ? (
                     <AppIcon name={h.app.name} icon={h.app.icon} size={34} />
@@ -593,6 +611,53 @@ export default function App() {
           />
         )}
       </main>
+
+      {hitMenu && (
+        <ContextMenu
+          x={hitMenu.x}
+          y={hitMenu.y}
+          onClose={() => setHitMenu(null)}
+          items={
+            hitMenu.hit.kind === "app" && hitMenu.hit.app
+              ? [
+                  {
+                    label: "启动",
+                    onClick: () => void doLaunch(hitMenu.hit),
+                  },
+                  {
+                    label: "在文件夹中显示",
+                    onClick: () => {
+                      const p = hitMenu.hit.app?.path;
+                      if (p) void api.reveal(p).catch((e) => toast(String(e), "err"));
+                    },
+                  },
+                ]
+              : [
+                  {
+                    label: "打开目录",
+                    onClick: () => {
+                      const p = hitMenu.hit.project?.path;
+                      if (p) void api.openPath(p).catch((e) => toast(String(e), "err"));
+                    },
+                  },
+                  {
+                    label: "用 VSCode 打开",
+                    onClick: () => {
+                      const p = hitMenu.hit.project?.path;
+                      if (p) void api.openVscode(p).catch((e) => toast(String(e), "err"));
+                    },
+                  },
+                  {
+                    label: "在此开终端",
+                    onClick: () => {
+                      const p = hitMenu.hit.project?.path;
+                      if (p) void api.openTerminal(p).catch((e) => toast(String(e), "err"));
+                    },
+                  },
+                ]
+          }
+        />
+      )}
 
       {showOrganize && (
         <OrganizeSheet
