@@ -13,6 +13,7 @@ $dest = Join-Path $Target '夏木快捷管理器.exe'
 
 # 先结束正在运行的实例，避免文件占用
 Get-Process -Name 'xiamu_quick_manager','夏木快捷管理器' -ErrorAction SilentlyContinue |
+  Where-Object { $_.Path -eq $dest } |
   ForEach-Object { try { $_.Kill(); $_.WaitForExit(3000) } catch {} }
 
 Copy-Item -LiteralPath $exe -Destination $dest -Force
