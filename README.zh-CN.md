@@ -51,6 +51,8 @@
 
 首次启动是三步向导：选项目目录 → 填 DeepSeek Key（可跳过）→ 开始。界面语言跟随 Windows 显示语言，可在 **设置 → 界面语言** 切换。
 
+![首次启动](docs/screenshot-wizard.png)
+
 | 软件 | 设置 |
 | --- | --- |
 | ![软件](docs/screenshot-apps-zh.png) | ![设置](docs/screenshot-settings-zh.png) |

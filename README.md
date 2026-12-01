@@ -51,6 +51,8 @@ Desktop shortcuts scatter across the desktop, the Start menu and several folders
 
 First launch opens a three-step wizard: projects folder → DeepSeek key (optional) → done. The interface language follows your Windows display language and can be switched in **Settings → Language**.
 
+![First run](docs/screenshot-wizard.png)
+
 | Apps | Settings |
 | --- | --- |
 | ![Apps](docs/screenshot-apps.png) | ![Settings](docs/screenshot-settings.png) |
