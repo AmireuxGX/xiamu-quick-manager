@@ -2,6 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[![build](https://github.com/AmireuxGX/xiamu-quick-manager/actions/workflows/build.yml/badge.svg)](https://github.com/AmireuxGX/xiamu-quick-manager/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6.svg)](#requirements)
 [![Release](https://img.shields.io/badge/release-v0.2.0-0A84FF.svg)](../../releases)
