@@ -32,6 +32,7 @@ New-Item -ItemType Directory -Force -Path $stage | Out-Null
 Copy-Item $exe (Join-Path $stage 'XiamuQuick.exe')
 Copy-Item (Join-Path $root 'LICENSE') $stage
 Copy-Item (Join-Path $root 'README.md') $stage
+Copy-Item (Join-Path $root 'README.zh-CN.md') $stage
 
 $zip = Join-Path $out 'XiamuQuick-windows-x64.zip'
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
@@ -43,3 +44,4 @@ if ($Installer) {
   pnpm tauri build
   Pop-Location
 }
+

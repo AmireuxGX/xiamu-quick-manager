@@ -37,6 +37,7 @@ const patterns: Array<[RegExp, string]> = [
   [/^(\d+) 个软件 · (\d+) 个项目 · (\d+) 条管家建议$/, "$1 apps · $2 projects · $3 suggestions"],
   [/^(\d+) 个软件 · (\d+) 个项目 · (\d+) 条待确认$/, "$1 apps · $2 projects · $3 pending"],
   [/^(\d+) 个项目 · (\d+) 个已有说明$/, "$1 projects · $2 documented"],
+  [/^(\d+) 个项目 · (\d+) 个已有说明 · 缺 (\d+)$/, "$1 projects · $2 documented · $3 missing"],
   [/^(\d+) 个待整理$/, "$1 to organize"],
   [/^(\d+) 个软件 · 常用的自动往前排$/, "$1 apps · most used first"],
   [/^补\/刷新 README \((\d+)\)$/, "README ($1)"],

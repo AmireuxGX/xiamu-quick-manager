@@ -282,5 +282,6 @@
  "个项目 · 已有 README": "projects · with README",
  "从接口拉取，或手动输入": "Fetch from the API, or type a name",
  "自定义…": "Custom…",
- "列表": "List"
+ "列表": "List",
+ "· 缺": "· missing"
 }
