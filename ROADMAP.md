@@ -11,6 +11,9 @@ Status of the open-source hardening pass.
 - [x] First-run wizard (projects folder → DeepSeek → start)
 - [x] Language switching (System / 中文 / English), detected from the Windows display language on first run
 - [x] Concise UI copy, no assistant-style explanations
+- [x] Project categories start empty for new users; the AI builds them from the user's own projects on first organize
+- [x] AI output language follows the interface language
+- [x] Model selection and wizard model fetching persist reliably
 - [x] `ELECTRON_RUN_AS_NODE` sanitising so Electron apps launch correctly
 - [x] Already-running apps are focused instead of re-launched
 - [x] MIT license, contributor guide, issue template, CI build, portable packaging script

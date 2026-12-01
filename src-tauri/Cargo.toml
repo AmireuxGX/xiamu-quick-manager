@@ -1,6 +1,6 @@
 [package]
 name = "xiamu_quick_manager"
-version = "0.2.0"
+version = "0.2.1"
 description = "夏木快捷管理器"
 authors = ["xiamu"]
 edition = "2021"

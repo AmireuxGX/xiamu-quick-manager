@@ -145,22 +145,47 @@ pub fn analyze_projects_payload(
     settings: &Settings,
     categories: &[String],
     items: &[Value],
+    language: &str,
 ) -> Result<(Vec<AiItem>, u64), String> {
     if items.is_empty() {
         return Ok((vec![], 0));
     }
-    let cats = categories.join("、");
-    let system = "你是资深的中文项目整理助手。用户有一堆开发/实验项目目录，大多是中文命名。你会拿到：项目名、技术栈、顶层条目、两层目录树、文件类型统计、git 远程地址、README 摘录，必要时还有几段主代码。请综合这些证据判断项目「真实用途」，给确定结论：看代码里的路由/接口/界面文案/注释/依赖，判断它是什么产品、服务谁、做到什么程度。只有在完全没有代码和说明、或线索互相矛盾时，才用「疑似…」开头，并写明缺哪类证据。不要因为目录名模糊就直接写疑似。summary 用 25-70 个中文字符，讲清「做什么 + 给谁用 + 当前状态」，不要复述目录名，不要编造不存在的功能。分类必须从给定清单里选，不得自创。只输出 JSON，不要解释。";
+    let en = language.starts_with("en");
+    let cats = categories.join(if en { ", " } else { "、" });
+    let base = "你是资深的中文项目整理助手。用户有一堆开发/实验项目目录，大多是中文命名。你会拿到：项目名、技术栈、顶层条目、两层目录树、文件类型统计、git 远程地址、README 摘录，必要时还有几段主代码。请综合这些证据判断项目「真实用途」，给确定结论：看代码里的路由/接口/界面文案/注释/依赖，判断它是什么产品、服务谁、做到什么程度。只有在完全没有代码和说明、或线索互相矛盾时，才用「疑似…」开头，并写明缺哪类证据。不要因为目录名模糊就直接写疑似。不要复述目录名，不要编造不存在的功能。";
+    let lang_rule = if en {
+        "所有面向用户的文本（category、summary、tags）必须使用英文；summary 用 20-45 个英文单词，讲清「做什么 + 给谁用 + 当前状态」。"
+    } else {
+        "所有面向用户的文本使用简体中文；summary 用 25-70 个中文字符，讲清「做什么 + 给谁用 + 当前状态」。"
+    };
+    let cat_rule = if categories.is_empty() {
+        if en {
+            "用户还没有任何项目分类。请先按这批项目的实际用途归纳出 3-8 个英文分类（每个 2-4 个单词，相似的合并），再给每个项目选一个；同一类项目必须用完全相同的分类名。"
+        } else {
+            "用户还没有任何项目分类。请先按这批项目的实际用途归纳出 3-8 个中文分类（每个 2-6 个字，相似的合并），再给每个项目选一个；同一类项目必须用完全相同的分类名。"
+        }
+    } else if en {
+        "优先复用给定分类；只有确实都不合适时才新建，最多新建 2 个（每个 2-4 个英文单词），不要给单个项目单独造分类。"
+    } else {
+        "优先复用给定分类；只有确实都不合适时才新建，最多新建 2 个（每个 2-6 个字），不要给单个项目单独造分类。"
+    };
+    let system = format!("{base}{lang_rule}{cat_rule}只输出 JSON，不要解释。");
+    let cat_label = if cats.is_empty() {
+        if en { "(no categories yet, create them from the projects)".to_string() } else { "（还没有分类，请按项目实际用途自行归纳）".to_string() }
+    } else {
+        cats.clone()
+    };
     let user = format!(
-        "可选分类：{cats}
+        "可选分类：{}
 
 项目列表（JSON）：{}
 
-请输出严格 JSON：{{\"items\":[{{\"id\":\"原样返回\",\"category\":\"分类之一\",\"summary\":\"一句话说明\",\"tags\":[\"最多3个短标签\"]}}]}}",
+请输出严格 JSON：{{\"items\":[{{\"id\":\"原样返回\",\"category\":\"分类名\",\"summary\":\"一句话说明\",\"tags\":[\"最多3个短标签\"]}}]}}",
+        cat_label,
         Value::Array(items.to_vec())
     );
 
-    let (content, tokens) = chat(data_dir, settings, system, &user)?;
+    let (content, tokens) = chat(data_dir, settings, &system, &user)?;
     let cleaned = strip_fence(&content);
     let parsed: ItemsWrap = serde_json::from_str(&cleaned).map_err(|e| {
         format!(
@@ -392,22 +417,29 @@ pub fn analyze_project_categories(
     data_dir: &Path,
     settings: &Settings,
     stats: &[(String, usize, Vec<String>)],
+    language: &str,
 ) -> Result<(Vec<CatOp>, u64), String> {
     if stats.is_empty() {
         return Ok((vec![], 0));
     }
+    let en = language.starts_with("en");
     let list: Vec<Value> = stats
         .iter()
         .map(|(name, count, samples)| json!({"name": name, "count": count, "samples": samples}))
         .collect();
-    let system = "你是项目分组整理助手。给定用户现有的项目分组（名称、项目数、示例项目），找出不合理的结构。允许：merge（同义合并到另一个）、rename（名字不准确）、delete（空分组或没必要）、create（明显缺少的常用分组）。约束：最多 6 条，宁缺毋滥；merge 的 to 必须是现有分组名；rename 的新名字 2-8 个汉字；只输出 JSON。";
+    let lang_rule = if en {
+        "分组名用英文（2-4 个单词），reason 用英文且不超过 20 个单词。"
+    } else {
+        "新分组名 2-8 个汉字，reason 不超过 25 字。"
+    };
+    let system = format!("你是项目分组整理助手。给定用户现有的项目分组（名称、项目数、示例项目），找出不合理的结构。允许：merge（同义合并到另一个）、rename（名字不准确）、delete（空分组或没必要）、create（明显缺少的常用分组）。约束：最多 6 条，宁缺毋滥；merge 的 to 必须是现有分组名；{lang_rule}只输出 JSON。");
     let user = format!(
         "当前分组：{}
 
-请输出严格 JSON：{{\"items\":[{{\"op\":\"merge|rename|delete|create\",\"from\":\"现有分组名\",\"to\":\"目标分组名或新名字\",\"reason\":\"不超过25字\"}}]}}",
+请输出严格 JSON：{{\"items\":[{{\"op\":\"merge|rename|delete|create\",\"from\":\"现有分组名\",\"to\":\"目标分组名或新名字\",\"reason\":\"原因\"}}]}}",
         Value::Array(list)
     );
-    let (content, tokens) = chat(data_dir, settings, system, &user)?;
+    let (content, tokens) = chat(data_dir, settings, &system, &user)?;
     let cleaned = strip_fence(&content);
     let parsed: CatOpsWrap = serde_json::from_str(&cleaned).map_err(|e| {
         format!(
@@ -458,11 +490,14 @@ fn run_hint(p: &Project) -> String {
     "未检测到标准启动方式，请参考目录内文件。".into()
 }
 
-pub fn render_readme(p: &Project) -> String {
+pub fn render_readme(p: &Project, language: &str) -> String {
+    let en = language.starts_with("en");
     let date = {
         let secs = if p.last_modified > 0 { p.last_modified / 1000 } else { 0 };
         if secs > 0 {
             format_unix(secs)
+        } else if en {
+            "unknown".to_string()
         } else {
             "未知".to_string()
         }
@@ -473,36 +508,88 @@ pub fn render_readme(p: &Project) -> String {
         p.tags.join(" / ")
     };
     let tech = if p.tech.is_empty() {
-        "未识别".to_string()
+        if en { "undetected".to_string() } else { "未识别".to_string() }
     } else {
         p.tech.join(" · ")
     };
     let summary_text = if p.summary.trim().is_empty() {
-        let entries = if p.tech.is_empty() {
-            "未识别出技术栈".to_string()
+        if en {
+            let entries = if p.tech.is_empty() {
+                "stack not detected".to_string()
+            } else {
+                format!("detected {}", p.tech.join(" / "))
+            };
+            format!(
+                "{entries}; the folder has {} entries. No AI summary yet — run AI organize in Xiamu Quick Manager to fill it in.",
+                p.entry_count
+            )
         } else {
-            format!("识别为 {}", p.tech.join(" / "))
-        };
-        format!(
-            "{entries}；目录里有 {} 个条目。AI 摘要还没生成，在「夏木快捷管理器」里点「AI 整理」可以补上。",
-            p.entry_count
-        )
+            let entries = if p.tech.is_empty() {
+                "未识别出技术栈".to_string()
+            } else {
+                format!("识别为 {}", p.tech.join(" / "))
+            };
+            format!(
+                "{entries}；目录里有 {} 个条目。AI 摘要还没生成，在「夏木快捷管理器」里点「AI 整理」可以补上。",
+                p.entry_count
+            )
+        }
     } else {
         p.summary.trim().to_string()
     };
-    format!(
-        "{mark}\n\n# {name}\n\n> {summary}\n\n- **分类**：{cat}\n- **技术栈**：{tech}\n- **标签**：{tags}\n- **最后修改**：{date}\n- **本地路径**：`{path}`\n\n## 这个项目是什么\n\n{summary}\n\n## 怎么跑起来\n\n{hint}\n\n---\n\n*本文件由「夏木快捷管理器」根据目录结构自动生成；你随时可以改写或删除它。*\n",
-        mark = README_MARK,
-        name = p.name,
-        summary = summary_text,
-        cat = p.category,
-        tech = tech,
-        tags = tags,
-        date = date,
-        path = p.path,
-        hint = run_hint(p),
-    )
+
+    if en {
+        format!(
+            "{mark}\n\n# {name}\n\n> {summary}\n\n- **Category**: {cat}\n- **Stack**: {tech}\n- **Tags**: {tags}\n- **Last modified**: {date}\n- **Local path**: `{path}`\n\n## What this is\n\n{summary}\n\n## How to run\n\n{hint}\n\n---\n\n*Generated by Xiamu Quick Manager from the directory structure. Edit or delete it freely.*\n",
+            mark = README_MARK,
+            name = p.name,
+            summary = summary_text,
+            cat = if p.category.is_empty() { "Uncategorized" } else { p.category.as_str() },
+            tech = tech,
+            tags = tags,
+            date = date,
+            path = p.path,
+            hint = run_hint_en(p),
+        )
+    } else {
+        format!(
+            "{mark}\n\n# {name}\n\n> {summary}\n\n- **分类**：{cat}\n- **技术栈**：{tech}\n- **标签**：{tags}\n- **最后修改**：{date}\n- **本地路径**：`{path}`\n\n## 这个项目是什么\n\n{summary}\n\n## 怎么跑起来\n\n{hint}\n\n---\n\n*本文件由「夏木快捷管理器」根据目录结构自动生成；你随时可以改写或删除它。*\n",
+            mark = README_MARK,
+            name = p.name,
+            summary = summary_text,
+            cat = if p.category.is_empty() { "未分类" } else { p.category.as_str() },
+            tech = tech,
+            tags = tags,
+            date = date,
+            path = p.path,
+            hint = run_hint(p),
+        )
+    }
 }
+
+fn run_hint_en(p: &Project) -> String {
+    let tech = p.tech.join(" ");
+    if tech.contains("Tauri") {
+        return "`pnpm install`, then `pnpm tauri dev`; build with `pnpm tauri build` (Rust toolchain required).".into();
+    }
+    if tech.contains("React") || tech.contains("Vue") || tech.contains("Vite") || tech.contains("Node") {
+        if p.path.to_lowercase().contains("plugin") {
+            return "Install dependencies with `pnpm install` and use the scripts in package.json.".into();
+        }
+        return "`pnpm install` → `pnpm dev`; build with `pnpm build`.".into();
+    }
+    if tech.contains("Python") {
+        return "`pip install -r requirements.txt` → `python main.py`.".into();
+    }
+    if tech.contains("Godot") {
+        return "Open `project.godot` in the Godot editor.".into();
+    }
+    if tech.contains("Rust") {
+        return "`cargo run`, or `cargo build --release` to package.".into();
+    }
+    "No standard start command detected; check the files in this folder.".into()
+}
+
 
 fn format_unix(secs: i64) -> String {
     // 不引入 chrono：用简单算法把 UTC 秒转成年-月-日
@@ -542,7 +629,7 @@ fn format_unix(secs: i64) -> String {
     format!("{}-{:02}-{:02}", year, month + 1, d + 1)
 }
 
-pub fn write_readme(p: &Project) -> Result<(), String> {
+pub fn write_readme(p: &Project, language: &str) -> Result<(), String> {
     let dir = Path::new(&p.path);
     if !dir.exists() {
         return Err(format!("目录不存在: {}", p.path));
@@ -553,14 +640,14 @@ pub fn write_readme(p: &Project) -> Result<(), String> {
             // 只覆盖自己生成的（带标记），用户手写的一律不动
             let text = std::fs::read_to_string(&f).unwrap_or_default();
             if text.starts_with(README_MARK) {
-                let content = render_readme(p);
+                let content = render_readme(p, language);
                 std::fs::write(&f, content).map_err(|e| format!("写入失败: {e}"))?;
                 return Ok(());
             }
             return Err("该项目已有 README，跳过".into());
         }
     }
-    let content = render_readme(p);
+    let content = render_readme(p, language);
     std::fs::write(dir.join("README.md"), content).map_err(|e| format!("写入失败: {e}"))?;
     Ok(())
 }

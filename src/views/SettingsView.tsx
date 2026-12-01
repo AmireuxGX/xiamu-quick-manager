@@ -138,19 +138,36 @@ export function SettingsView({ snap, refresh, toast, onReadme, readmeRunning }: 
                   className="field field-sm"
                   value={form.model}
                   placeholder="选择或输入模型名"
-                  onChange={(e) => patch({ model: e.target.value })}
                   spellCheck={false}
+                  onChange={(e) => patch({ model: e.target.value })}
+                  onBlur={async () => {
+                    if (form.model === snap.settings.model) return;
+                    try {
+                      await api.saveSettings(form);
+                      await refresh();
+                    } catch (err) {
+                      toast(String(err), "err");
+                    }
+                  }}
                 />
               ) : (
                 <select
                   className="field field-sm"
                   value={form.model}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     if (e.target.value === "__custom__") {
                       setCustomModel(true);
                       return;
                     }
-                    patch({ model: e.target.value });
+                    const model = e.target.value;
+                    patch({ model });
+                    try {
+                      await api.saveSettings({ ...form, model });
+                      await refresh();
+                      toast("模型已保存");
+                    } catch (err) {
+                      toast(String(err), "err");
+                    }
                   }}
                 >
                   {form.model && !models.some((m) => m.id === form.model) && (

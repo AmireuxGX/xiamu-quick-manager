@@ -283,5 +283,10 @@
  "从接口拉取，或手动输入": "Fetch from the API, or type a name",
  "自定义…": "Custom…",
  "列表": "List",
- "· 缺": "· missing"
+ "· 缺": "· missing",
+ "未分类": "Uncategorized",
+ "新建分组名": "New group name",
+ "新建": "Create",
+ "还没有分组，AI 整理时会按你的项目自动创建": "No groups yet. AI organize will create them from your projects.",
+ "还没有项目分组。点「AI 整理」会按你的项目自动建立分类。": "No project groups yet. AI organize will build them from your projects."
 }

@@ -14,6 +14,8 @@ export function Wizard({ snap, onDone }: Props) {
   const [baseUrl, setBaseUrl] = useState(snap.settings.baseUrl);
   const [model, setModel] = useState(snap.settings.model);
   const [models, setModels] = useState<ModelInfo[]>([]);
+  const [customModel, setCustomModel] = useState(false);
+  const [modelHint, setModelHint] = useState("");
   const [fetching, setFetching] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -106,31 +108,51 @@ export function Wizard({ snap, onDone }: Props) {
               />
             </div>
             <div className="row-inline" style={{ marginTop: 8 }}>
-              <input
-                className="field"
-                list="wizard-models"
-                value={model}
-                placeholder="模型"
-                onChange={(e) => setModel(e.target.value)}
-              />
-              <datalist id="wizard-models">
-                {models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name || m.id}
-                  </option>
-                ))}
-              </datalist>
+              {models.length > 0 && !customModel ? (
+                <select
+                  className="field"
+                  value={model}
+                  onChange={(e) => {
+                    if (e.target.value === "__custom__") {
+                      setCustomModel(true);
+                      return;
+                    }
+                    setModel(e.target.value);
+                  }}
+                >
+                  {model && !models.some((m) => m.id === model) && (
+                    <option value={model}>{model}</option>
+                  )}
+                  {models.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name || m.id}
+                    </option>
+                  ))}
+                  <option value="__custom__">自定义…</option>
+                </select>
+              ) : (
+                <input
+                  className="field"
+                  value={model}
+                  placeholder="模型"
+                  onChange={(e) => setModel(e.target.value)}
+                />
+              )}
               <button
                 className="btn"
                 disabled={fetching}
                 onClick={async () => {
                   setFetching(true);
                   setError("");
+                  setModelHint("");
                   try {
                     await api.saveSettings({ ...snap.settings, baseUrl, apiKey });
                     const list = await api.listModels();
                     setModels(list);
-                    if (!model.trim()) setModel(list[0].id);
+                    setModelHint(`已获取 ${list.length} 个模型`);
+                    if (list.length > 0 && !list.some((m) => m.id === model)) {
+                      setModel(list[0].id);
+                    }
                   } catch (e) {
                     setError(String(e));
                   } finally {
@@ -141,6 +163,7 @@ export function Wizard({ snap, onDone }: Props) {
                 {fetching ? "拉取中…" : "拉取模型"}
               </button>
             </div>
+            {modelHint && <div className="wizard-hint">{modelHint}</div>}
             {error && <div className="wizard-error">{error}</div>}
           </div>
         )}

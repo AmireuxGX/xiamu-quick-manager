@@ -257,7 +257,8 @@ fn add_project(app: &AppHandle, payload: &Value) -> Result<Value, String> {
             let deep = scan::deep_facts(&path);
             let payload = vec![ai::project_payload(&proj, &facts, Some(&deep))];
             let cats = { state.db.lock().unwrap().categories.project.clone() };
-            match ai::analyze_projects_payload(&state.data_dir, &settings, &cats, &payload) {
+            let lang = crate::util::effective_language(&settings.language);
+            match ai::analyze_projects_payload(&state.data_dir, &settings, &cats, &payload, &lang) {
                 Ok((items, tokens)) => {
                     ai_note = format!("AI 已生成摘要（{tokens} tokens）");
                     state.add_usage("project", tokens);

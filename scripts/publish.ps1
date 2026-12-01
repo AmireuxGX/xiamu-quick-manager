@@ -35,30 +35,29 @@ try {
   }
 
   $notes = @'
-## Xiamu Quick Manager v0.2.0
+## v0.2.1
 
-First open-source release.
-
-- Windows launcher for apps and projects, ranked by real usage
-- Pinyin search across names, tags, summaries, tech stack and categories
-- AI steward: identifies apps (with web lookup when unsure), reads projects, writes summaries
-- Bilingual UI (English / 简体中文), follows the Windows display language
-- First-run wizard, native folder pickers, model list fetching
-- Portable: data lives next to the exe, falls back to %APPDATA%
+- AI-written project categories, summaries and generated READMEs follow the interface language (English UI → English text)
+- New installs start with **no project categories**: the AI builds them from your own projects on first organize
+- The selected model is saved immediately; the first-run wizard now shows the fetched model list
+- Tray menu follows the interface language
+- Search results have a proper right-click menu (launch / reveal / VS Code / terminal)
 
 Download `XiamuQuick-windows-x64.zip`, extract, run `XiamuQuick.exe`.
 
 ---
 
-首个开源版本：软件/项目启动台、拼音搜索、AI 管家、中英双语界面、首次启动向导。
-下载 `XiamuQuick-windows-x64.zip` 解压后直接运行。
+- AI 生成的分类、摘要和 README 跟随界面语言
+- 新用户默认没有项目分类，第一次 AI 整理时按自己的项目自动创建
+- 模型选择立即保存；首次向导会直接列出拉取到的模型
+- 托盘菜单跟随界面语言；搜索结果有了自己的右键菜单
 '@
 
   Write-Host 'Creating release...'
   $releaseBody = @{
     tag_name         = $Tag
     target_commitish = 'main'
-    name             = 'v0.2.0 — first open-source release'
+    name             = $Tag
     body             = $notes
     draft            = $false
     prerelease       = $false

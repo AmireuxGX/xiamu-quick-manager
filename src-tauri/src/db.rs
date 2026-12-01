@@ -110,7 +110,7 @@ pub struct Project {
 }
 
 fn default_project_category() -> String {
-    PROJECT_FALLBACK.to_string()
+    String::new()
 }
 fn active_status() -> String {
     "active".to_string()
@@ -127,7 +127,8 @@ impl Default for Categories {
     fn default() -> Self {
         Categories {
             app: APP_CATEGORIES.iter().map(|s| s.to_string()).collect(),
-            project: PROJECT_CATEGORIES.iter().map(|s| s.to_string()).collect(),
+            // 项目分类是个人化的：新用户默认没有分类，第一次 AI 整理时按自己的项目生成
+            project: Vec::new(),
         }
     }
 }
@@ -205,7 +206,7 @@ impl Default for Settings {
         Settings {
             api_key: String::new(),
             base_url: "https://api.deepseek.com".to_string(),
-            model: "deepseek-chat".to_string(),
+            model: String::new(),
             root: String::new(),
             auto_ai: true,
             hotkey: "Alt+Q".to_string(),
@@ -244,9 +245,6 @@ impl Db {
         };
         if db.categories.app.is_empty() {
             db.categories.app = APP_CATEGORIES.iter().map(|s| s.to_string()).collect();
-        }
-        if db.categories.project.is_empty() {
-            db.categories.project = PROJECT_CATEGORIES.iter().map(|s| s.to_string()).collect();
         }
         db
     }

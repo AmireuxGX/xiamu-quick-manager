@@ -38,6 +38,7 @@ Desktop shortcuts scatter across the desktop, the Start menu and several folders
 - Proposes category changes for unknown apps; when unsure it looks the app up on the web and marks the suggestion as web-verified.
 - Can also review your category structure (merge / rename / delete / create).
 - **Nothing changes without confirmation** — every proposal is a card you accept, edit or dismiss, and dismissed ones are not proposed again.
+- AI-written categories, summaries and generated READMEs follow the interface language: Chinese UI → Chinese text, English UI → English text.
 
 ### Local first
 - Everything lives in a local JSON file next to the executable (or `%APPDATA%\XiamuQuick` when that folder is read-only).

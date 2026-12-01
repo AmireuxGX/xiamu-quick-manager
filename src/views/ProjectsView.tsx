@@ -46,6 +46,7 @@ export function ProjectsView({
   const [editing, setEditing] = useState<ProjectItem | null>(null);
   const [editSummary, setEditSummary] = useState("");
   const [editCat, setEditCat] = useState("");
+  const [newCat, setNewCat] = useState("");
   const [sortBy, setSortBy] = useState<"time" | "name">("time");
 
   const projects = useMemo(() => snap.projects.filter((p) => !p.ignored), [snap.projects]);
@@ -79,6 +80,7 @@ export function ProjectsView({
   const list = useMemo(() => {
     let out = projects;
     if (cat === "待整理") out = out.filter((p) => p.status === "new" || !p.summary);
+    else if (cat === "未分类") out = out.filter((p) => !p.category);
     else if (cat !== "全部") out = out.filter((p) => p.category === cat);
     out = [...out].sort((a, b) =>
       sortBy === "time"
@@ -122,6 +124,18 @@ export function ProjectsView({
           <span className="side-n">{pending.length}</span>
         </button>
         <div className="side-sep" />
+        {projects.some((p) => !p.category) && (
+          <button
+            className={`side-item ${cat === "未分类" ? "active" : ""}`}
+            onClick={() => setCat("未分类")}
+          >
+            <span>未分类</span>
+            <span className="side-n">{counts.get("") ?? 0}</span>
+          </button>
+        )}
+        {snap.projectCategories.length === 0 && projects.length > 0 && (
+          <div className="side-note">还没有分组，AI 整理时会按你的项目自动创建</div>
+        )}
         {snap.projectCategories.map((c) => (
           <button
             key={c}
@@ -173,6 +187,15 @@ export function ProjectsView({
           </div>
         </div>
 
+        {projects.length > 0 && snap.projectCategories.length === 0 && (
+          <div className="banner">
+            <span>还没有项目分组。点「AI 整理」会按你的项目自动建立分类。</span>
+            <button className="btn btn-sm btn-primary" onClick={onOrganize} disabled={organizing}>
+              AI 整理
+            </button>
+          </div>
+        )}
+
         {staleReadme.length > 0 && !readmeRunning && (
           <div className="banner">
             <span>
@@ -213,6 +236,7 @@ export function ProjectsView({
                 <div className="row-body">
                   <div className="row-title">
                     <span className="row-name">{p.name}</span>
+                    <span className="tag tag-soft">{p.category || "未分类"}</span>
                     {p.status === "new" && <span className="tag tag-new">新</span>}
                     {p.status === "missing" && <span className="tag tag-warn">找不到目录</span>}
                     {p.generatedReadme && <span className="tag tag-gen">README 由工作台生成</span>}
@@ -374,6 +398,35 @@ export function ProjectsView({
                 {c}
               </button>
             ))}
+            <button
+              className={`chip ${editCat === "" ? "active" : ""}`}
+              onClick={() => setEditCat("")}
+            >
+              未分类
+            </button>
+          </div>
+          <div className="row-inline" style={{ marginTop: 8 }}>
+            <input
+              className="field"
+              placeholder="新建分组名"
+              value={newCat}
+              onChange={(e) => setNewCat(e.target.value)}
+            />
+            <button
+              className="btn"
+              disabled={!newCat.trim()}
+              onClick={() =>
+                run(async () => {
+                  const name = newCat.trim();
+                  await api.addCategory("project", name);
+                  await refresh();
+                  setEditCat(name);
+                  setNewCat("");
+                })
+              }
+            >
+              新建
+            </button>
           </div>
           <div className="sheet-foot">
             <button className="btn" onClick={() => setEditing(null)}>

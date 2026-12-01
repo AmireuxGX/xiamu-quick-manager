@@ -195,6 +195,8 @@ fn merge_project_facts(
     let mut updated = 0usize;
     let now = util::now_ms();
     let mut seen: Vec<String> = vec![];
+    let proj_cats: Vec<String> = db.categories.project.clone();
+    let known = |c: &str| proj_cats.iter().any(|x| x == c);
 
     for f in facts {
         seen.push(f.path.to_lowercase());
@@ -211,7 +213,8 @@ fn merge_project_facts(
                     p.tech = vec![f.tech.clone()];
                 }
                 if p.category.is_empty() || (!p.human_edited && p.ai_at == 0) {
-                    p.category = categorize::project_category(f);
+                    let rule = categorize::project_category(f);
+                    p.category = if known(&rule) { rule } else { String::new() };
                 }
                 if p.status == "missing" {
                     p.status = "active".into();
@@ -223,7 +226,10 @@ fn merge_project_facts(
                     id: util::id_for(&f.path),
                     name: f.name.clone(),
                     path: f.path.clone(),
-                    category: categorize::project_category(f),
+                    category: {
+                        let rule = categorize::project_category(f);
+                        if known(&rule) { rule } else { String::new() }
+                    },
                     summary: String::new(),
                     tech: vec![f.tech.clone()],
                     tags: vec![],
@@ -799,14 +805,27 @@ pub(crate) fn ai_analyze_sync(
                 payload.push(ai::project_payload(p, &facts_ref, Some(&deep)));
             }
 
-            match ai::analyze_projects_payload(&state.data_dir, &settings, &proj_cats, &payload) {
+            let lang = util::effective_language(&settings.language);
+            match ai::analyze_projects_payload(&state.data_dir, &settings, &proj_cats, &payload, &lang) {
                 Ok((items, tokens)) => {
                     total_tokens += tokens;
                     let mut db = state.db.lock().unwrap();
+                    // 新用户没有项目分类：由 AI 在第一次整理时按实际项目归纳并自动建组
+                    let mut allowed = proj_cats.clone();
+                    let max_new = if proj_cats.is_empty() { 12 } else { 2 };
+                    let mut new_cats = 0;
+                    for it in &items {
+                        let c = it.category.trim().to_string();
+                        if !c.is_empty() && !allowed.contains(&c) && new_cats < max_new {
+                            allowed.push(c.clone());
+                            db.categories.project.push(c);
+                            new_cats += 1;
+                        }
+                    }
                     for it in items {
                         if let Some(p) = db.projects.iter_mut().find(|p| p.id == it.id) {
                             if !it.category.is_empty()
-                                && proj_cats.contains(&it.category)
+                                && allowed.contains(&it.category)
                                 && !p.human_edited
                             {
                                 p.category = it.category;
@@ -881,7 +900,7 @@ pub(crate) fn ai_analyze_sync(
         };
 
         if let Ok((ops, tokens)) =
-            ai::analyze_project_categories(&state.data_dir, &settings, &stats)
+            ai::analyze_project_categories(&state.data_dir, &settings, &stats, &util::effective_language(&settings.language))
         {
             cat_tokens += tokens;
             let mut made: Vec<Suggestion> = vec![];
@@ -904,9 +923,6 @@ pub(crate) fn ai_analyze_sync(
                         continue;
                     }
                     if kind == "rename" && to.is_empty() {
-                        continue;
-                    }
-                    if kind == "delete" && from == PROJECT_FALLBACK {
                         continue;
                     }
                 }
@@ -1000,11 +1016,15 @@ pub(crate) fn generate_readmes_sync(
             .cloned()
             .collect()
     };
+    let lang = {
+        let db = state.db.lock().unwrap();
+        util::effective_language(&db.settings.language)
+    };
     let mut written = 0usize;
     let mut skipped = 0usize;
     let mut errors = vec![];
     for p in targets {
-        match ai::write_readme(&p) {
+        match ai::write_readme(&p, &lang) {
             Ok(()) => {
                 written += 1;
                 let mut db = state.db.lock().unwrap();
@@ -1062,7 +1082,7 @@ fn add_category(state: State<AppState>, kind: String, name: String) -> Result<()
     {
         let mut db = state.db.lock().unwrap();
         let is_project = kind == "project";
-        let fallback = if is_project { PROJECT_FALLBACK } else { APP_FALLBACK };
+        let fallback = if is_project { "" } else { APP_FALLBACK };
         let list = if is_project {
             &mut db.categories.project
         } else {
@@ -1091,7 +1111,7 @@ fn delete_category(state: State<AppState>, kind: String, name: String) -> Result
             db.categories.project.retain(|c| c != &name);
             for p in db.projects.iter_mut() {
                 if p.category == name {
-                    p.category = PROJECT_FALLBACK.to_string();
+                    p.category = String::new();
                     moved += 1;
                 }
             }
@@ -1503,7 +1523,7 @@ fn apply_category_op(state: State<AppState>, id: String) -> Result<(), String> {
     };
     let from = sug.current.trim().to_string();
     let to = sug.suggested.trim().to_string();
-    let fallback = if is_proj { PROJECT_FALLBACK } else { APP_FALLBACK };
+    let fallback = if is_proj { "" } else { APP_FALLBACK };
 
     if op.is_empty() {
         return Err("这不是分组结构建议".to_string());
